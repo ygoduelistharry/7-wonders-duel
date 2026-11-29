@@ -8,7 +8,7 @@ select_random_move :: proc(game: ^Game, think_time_ms: int = 0) -> (selected_mov
 		time.sleep(time.Millisecond * time.Duration(think_time_ms))
 	}
 	set_valid_moves(game)
-	selected_move = rand.choice(game.valid_move_buffer[:])
+	selected_move = rand.choice(game.valid_moves_buf^[:])
 	return
 }
 

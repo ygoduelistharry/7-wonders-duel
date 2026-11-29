@@ -10,7 +10,7 @@ Science_Symbol :: enum u8 {
 	Wheel,
 }
 
-Progress_Token :: enum u16 {
+Progress_Token :: enum u8 {
 	Agriculture,
 	Architecture,
 	Economy,

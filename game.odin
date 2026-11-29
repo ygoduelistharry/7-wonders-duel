@@ -50,14 +50,15 @@ main :: proc() {
 	}
 
 	// set up game engine and UI
-	game := swd.create_new_game(rng_seed = 1778252334733313400)
 	ui_state: UIState = {
-		game              = &game,
 		valid_moves_dirty = true,
 		cost_overlay_on   = true,
 		log_buffer        = &log_buffer,
-		// ai_data = {.P1 = {}, .P2 = load_ai_thread_data(&game, .Randy_Savage)},
 	}
+	move_res_log_buffer: swd.Move_Resolution_Log_Buffer
+	game := swd.create_new_game(&ui_state.valid_moves, &move_res_log_buffer, 1778252334733313400)
+	ui_state.game = &game
+	// ui_state.ai_data = {.P1 = {}, .P2 = load_ai_thread_data(&game, .Randy_Savage)},
 
 	init_ui()
 
@@ -95,7 +96,7 @@ main :: proc() {
 		}
 		if ui_state.valid_moves_dirty {
 			swd.log_turn_info(game)
-			swd.set_valid_moves(ui_state.game, &ui_state.valid_moves)
+			swd.set_valid_moves(ui_state.game)
 			ui_state.valid_moves_dirty = false
 		}
 		if rl.IsWindowResized() {

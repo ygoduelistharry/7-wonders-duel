@@ -780,7 +780,7 @@ append_choice_window_elements :: proc(ui_state: ^UIState) {
 			append(
 				&ui_state.ui_element_list,
 				create_progress_token_ui_element(
-					move.token.?,
+					move.token,
 					midpoint_leftmost + f32(i) * midpoint_dist,
 					border_width = SELECTION_BORDER_WIDTH,
 					border_colour = PLAYER_COLOUR[ui_state.game.turn_player],

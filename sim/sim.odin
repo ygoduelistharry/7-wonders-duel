@@ -34,7 +34,7 @@ when ENABLE_SPALL {
 main :: proc() {
 	fmt.printfln("Running random simulations!")
 	fmt.printfln("%v", size_of(swd.Move))
-	fmt.printfln("%v", size_of(bool))
+	fmt.printfln("%v", size_of(swd.Game))
 	run_count := 100_000
 	game: swd.Game
 	selected_move: swd.Move
@@ -51,8 +51,10 @@ main :: proc() {
 		defer spall.buffer_destroy(&spall_ctx, &spall_buffer)
 	}
 
+	valid_move_buffer: swd.Valid_Moves_Buffer
+
 	for _ in 0 ..< run_count {
-		game = swd.create_new_game(123)
+		game = swd.create_new_game(&valid_move_buffer, nil, 123)
 		for game.completed == false {
 			selected_move = swd.select_random_move(&game)
 			swd.execute_move_unsafe(&selected_move, &game)

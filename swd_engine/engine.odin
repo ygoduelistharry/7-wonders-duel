@@ -33,15 +33,15 @@ Move :: struct {
 	acting_player: Player_ID,
 	move_kind:     Move_Kind,
 	valid_move_id: u8,
-	wonder_name:   Maybe(Object_Name),
+	wonder_name:   Object_Name,
 	wonder_idx:    u8,
-	card_name:     Maybe(Object_Name),
+	card_name:     Object_Name,
 	slot_idx:      u8,
 	cost:          Object_Real_Cost,
-	token:         Maybe(Progress_Token),
+	token:         Progress_Token,
 	token_idx:     u8,
 	card_idx:      u8,
-	chosen_player: Maybe(Player_ID),
+	chosen_player: Player_ID,
 }
 
 Move_Resolution_Log :: struct {
@@ -62,10 +62,12 @@ Move_Resolution_Log :: struct {
 	next_players_turn:         Player_ID,
 }
 
+Valid_Moves_Buffer :: [dynamic; 64]Move
+Move_Resolution_Log_Buffer :: [dynamic; 128]Move_Resolution_Log
 Game :: struct {
 	move_history:                [dynamic; 128]u8,
-	move_resolution_log:         [dynamic; 128]Move_Resolution_Log,
-	valid_move_buffer:           [dynamic; 64]Move,
+	valid_moves_buf:             ^Valid_Moves_Buffer,
+	move_res_log_buf:            ^Move_Resolution_Log_Buffer,
 	boards:                      [Age]Board,
 	player_states:               #sparse[Player_ID]Player_State,
 	cards_discarded:             [dynamic; 64]Object_Name,
@@ -88,7 +90,16 @@ Game :: struct {
 	victory_type:                Victory_Type,
 }
 
-create_new_game :: proc(rng_seed: i64 = -1) -> (new_game: Game) {
+create_new_game :: proc(
+	valid_moves_buf: ^Valid_Moves_Buffer,
+	move_res_log_buf: ^Move_Resolution_Log_Buffer = nil,
+	rng_seed: i64 = -1,
+) -> (
+	new_game: Game,
+) {
+	new_game.valid_moves_buf = valid_moves_buf
+	new_game.move_res_log_buf = move_res_log_buf
+
 	if rng_seed < 0 {
 		new_game.rng_seed = u64(time.now()._nsec)} else {
 		new_game.rng_seed = u64(rng_seed)
@@ -177,15 +188,11 @@ get_constructed_wonders_count :: #force_inline proc(game: Game) -> int {
 	)
 }
 
-set_valid_moves :: proc(game: ^Game, buf: ^[dynamic; 64]Move = nil) {
-	valid_moves: ^[dynamic; 64]Move
-	if buf == nil {
-		valid_moves = &game.valid_move_buffer
-	} else {
-		valid_moves = buf
-	}
+set_valid_moves :: proc(game: ^Game) {
+	dummy_buf: ^Valid_Moves_Buffer = ---
+	valid_moves_buf := game.valid_moves_buf if game.valid_moves_buf != nil else dummy_buf
 
-	clear(valid_moves)
+	clear(valid_moves_buf)
 
 	if game.completed {return}
 	turn_player_id := game.turn_player
@@ -203,7 +210,7 @@ set_valid_moves :: proc(game: ^Game, buf: ^[dynamic; 64]Move = nil) {
 			for idx in game.wonder_ids_draftable {
 				wonder := game.wonders_to_draft[idx]
 				append(
-					valid_moves,
+					valid_moves_buf,
 					Move{move_kind = .Draft_Wonder, wonder_name = wonder, wonder_idx = u8(idx)},
 				)
 			}
@@ -241,10 +248,10 @@ set_valid_moves :: proc(game: ^Game, buf: ^[dynamic; 64]Move = nil) {
 				if slot.selectable {
 					// add moves to discard for coins
 					append(
-						valid_moves,
+						valid_moves_buf,
 						Move {
 							move_kind = .Discard_For_Coins,
-							card_name = slot.card_in_slot,
+							card_name = slot.card_in_slot.?,
 							slot_idx = u8(slot.id),
 						},
 					)
@@ -258,10 +265,10 @@ set_valid_moves :: proc(game: ^Game, buf: ^[dynamic; 64]Move = nil) {
 					}
 					if int(slot.cost[turn_player_id].total_coin_cost) <= turn_player.coins {
 						append(
-							valid_moves,
+							valid_moves_buf,
 							Move {
 								move_kind = .Construct_Card,
-								card_name = slot.card_in_slot,
+								card_name = slot.card_in_slot.?,
 								slot_idx = u8(slot.id),
 								cost = slot.cost[turn_player_id],
 							},
@@ -270,9 +277,9 @@ set_valid_moves :: proc(game: ^Game, buf: ^[dynamic; 64]Move = nil) {
 					// add moves to construct wonders
 					for base_wonder_move in base_wonder_moves {
 						wonder_move := base_wonder_move
-						wonder_move.card_name = slot.card_in_slot
+						wonder_move.card_name = slot.card_in_slot.?
 						wonder_move.slot_idx = u8(slot.id)
-						append(valid_moves, wonder_move)
+						append(valid_moves_buf, wonder_move)
 					}
 				}
 			}
@@ -282,10 +289,10 @@ set_valid_moves :: proc(game: ^Game, buf: ^[dynamic; 64]Move = nil) {
 			for token, idx in game.progress_tokens_available {
 				if token != nil {
 					append(
-						valid_moves,
+						valid_moves_buf,
 						Move {
 							move_kind = .Select_Progress_Token,
-							token = token,
+							token = token.?,
 							token_idx = u8(idx),
 						},
 					)
@@ -298,7 +305,7 @@ set_valid_moves :: proc(game: ^Game, buf: ^[dynamic; 64]Move = nil) {
 			for token, idx in game.progress_tokens_unavailable {
 				if idx >= 3 {break}
 				append(
-					valid_moves,
+					valid_moves_buf,
 					Move{move_kind = .Select_Progress_Token, token = token, token_idx = u8(idx)},
 				)
 			}
@@ -308,7 +315,7 @@ set_valid_moves :: proc(game: ^Game, buf: ^[dynamic; 64]Move = nil) {
 			for card, idx in opponent.cards_constructed {
 				if objects_db[card].colour == .Brown {
 					append(
-						valid_moves,
+						valid_moves_buf,
 						Move{move_kind = .Select_Card, card_name = card, card_idx = u8(idx)},
 					)
 				}
@@ -319,7 +326,7 @@ set_valid_moves :: proc(game: ^Game, buf: ^[dynamic; 64]Move = nil) {
 			for card, idx in opponent.cards_constructed {
 				if objects_db[card].colour == .Grey {
 					append(
-						valid_moves,
+						valid_moves_buf,
 						Move{move_kind = .Select_Card, card_name = card, card_idx = u8(idx)},
 					)
 				}
@@ -329,19 +336,22 @@ set_valid_moves :: proc(game: ^Game, buf: ^[dynamic; 64]Move = nil) {
 		{
 			for card, idx in game.cards_discarded {
 				append(
-					valid_moves,
+					valid_moves_buf,
 					Move{move_kind = .Select_Card, card_name = card, card_idx = u8(idx)},
 				)
 			}
 		}
 	case .Choose_First_Player:
 		{
-			append(valid_moves, Move{move_kind = .Select_Player, chosen_player = turn_player_id})
-			append(valid_moves, Move{move_kind = .Select_Player, chosen_player = opponent_id})
+			append(
+				valid_moves_buf,
+				Move{move_kind = .Select_Player, chosen_player = turn_player_id},
+			)
+			append(valid_moves_buf, Move{move_kind = .Select_Player, chosen_player = opponent_id})
 		}
 	}
 
-	for &move, i in valid_moves {
+	for &move, i in valid_moves_buf {
 		move.choice_state = game.choice_state
 		move.acting_player = turn_player_id
 		move.valid_move_id = u8(i)
@@ -441,10 +451,10 @@ get_victory_point_count :: proc(player_id: Player_ID, game: Game) -> (vp: int, b
 // To be used externally by programs interacting with the game
 execute_move_safe :: proc(move: Move, game: ^Game) -> (Move, Move_Resolution_Log, bool) {
 	set_valid_moves(game)
-	for &valid_move, i in game.valid_move_buffer {
+	for &valid_move, i in game.valid_moves_buf {
 		if move == valid_move {
-			execute_move_unsafe(&valid_move, game)
-			return valid_move, game.move_resolution_log[len(game.move_resolution_log) - 1], true
+			move_res_log := execute_move_unsafe(&valid_move, game)
+			return valid_move, move_res_log, true
 		}
 	}
 	return move, {}, false
@@ -453,18 +463,21 @@ execute_move_safe :: proc(move: Move, game: ^Game) -> (Move, Move_Resolution_Log
 // Executes a move and progresses the game state --
 // Note! This function doesn't check if the move is valid first!
 // Make sure 'move' is selected from array generated by get_valid_moves() procedure!
-execute_move_unsafe :: proc(move: ^Move, game: ^Game) {
+execute_move_unsafe :: proc(move: ^Move, game: ^Game) -> Move_Resolution_Log {
 	board := &game.boards[game.age]
 	player := &game.player_states[move.acting_player]
 	opponent := &game.player_states[Player_ID(-1 * int(move.acting_player))]
 	resolution_log: Move_Resolution_Log
 
+	dummy_buf: Move_Resolution_Log_Buffer = ---
+	buf := game.move_res_log_buf if game.move_res_log_buf != nil else &dummy_buf
+
 	switch move.move_kind {
 	case .None:
-		{return}
+		{return {}}
 	case .Draft_Wonder:
 		{
-			append(&player.wonders, move.wonder_name.?)
+			append(&player.wonders, move.wonder_name)
 			game.wonder_ids_draftable -= {int(move.wonder_idx)}
 			// we do a snake draft, so players double pick when there are 6 and 2 wonders left
 			wonders_left := &game.objects_left_in_age
@@ -502,7 +515,7 @@ execute_move_unsafe :: proc(move: ^Move, game: ^Game) {
 			}
 			slot := &board[move.slot_idx]
 			card_to_tuck := remove_card_from_board(slot, game)
-			construct_object(move.wonder_name.?, move.acting_player, game, &resolution_log)
+			construct_object(move.wonder_name, move.acting_player, game, &resolution_log)
 			for wonder, idx in player.wonders {
 				if wonder == move.wonder_name {
 					player.cards_tucked[idx] = card_to_tuck.?
@@ -526,7 +539,7 @@ execute_move_unsafe :: proc(move: ^Move, game: ^Game) {
 		}
 	case .Select_Progress_Token:
 		{
-			gain_progress_token(move.token.?, move.acting_player, game, &resolution_log)
+			gain_progress_token(move.token, move.acting_player, game, &resolution_log)
 			if game.choice_state == .Choose_Progress_Token {
 				game.progress_tokens_available[move.token_idx] = nil
 			}
@@ -540,12 +553,12 @@ execute_move_unsafe :: proc(move: ^Move, game: ^Game) {
 		{
 			if game.choice_state == .Choose_Card_To_Revive {
 				unordered_remove(&game.cards_discarded, move.card_idx)
-				construct_object(move.card_name.?, move.acting_player, game, &resolution_log)
+				construct_object(move.card_name, move.acting_player, game, &resolution_log)
 			} else if game.choice_state == .Choose_Brown_Card_To_Destroy ||
 			   game.choice_state == .Choose_Grey_Card_To_Destroy {
 				unordered_remove(&opponent.cards_constructed, move.card_idx)
-				append(&game.cards_discarded, move.card_name.?)
-				card_data := objects_db[move.card_name.?]
+				append(&game.cards_discarded, move.card_name)
+				card_data := objects_db[move.card_name]
 				opponent.object_kind_count_owned[card_data.colour] -= 1
 				opponent.resource_production -= card_data.resources_produced
 				for &slot in game.boards[game.age] {
@@ -562,7 +575,7 @@ execute_move_unsafe :: proc(move: ^Move, game: ^Game) {
 	case .Select_Player:
 		{
 			if game.choice_state == .Choose_First_Player {
-				game.turn_player = move.chosen_player.?
+				game.turn_player = move.chosen_player
 			}
 			if game.age == .DraftWonders {
 				game.choice_state = .Choose_Wonder_To_Draft
@@ -609,13 +622,13 @@ execute_move_unsafe :: proc(move: ^Move, game: ^Game) {
 		}
 	}
 	append(&game.move_history, move.valid_move_id)
-	append(&game.move_resolution_log, resolution_log)
+	append(buf, resolution_log)
+	return resolution_log
 }
 
 restart_game :: proc(game: ^Game, same_seed: bool = false) {
-	if same_seed {
-		game^ = create_new_game(i64(game.rng_seed))
-	} else {game^ = create_new_game()}
+	rng_seed := i64(game.rng_seed) if same_seed else -1
+	game^ = create_new_game(game.valid_moves_buf, game.move_res_log_buf, rng_seed)
 }
 
 undo_move :: proc(game: ^Game) {
@@ -623,7 +636,7 @@ undo_move :: proc(game: ^Game) {
 	restart_game(game, same_seed = true)
 	for i in 0 ..< (len(move_history) - 1) {
 		set_valid_moves(game)
-		execute_move_unsafe(&game.valid_move_buffer[move_history[i]], game)
+		execute_move_unsafe(&game.valid_moves_buf[move_history[i]], game)
 	}
 }
 
