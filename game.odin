@@ -33,6 +33,7 @@ main :: proc() {
 		}
 	}
 
+
 	// set up logging
 	log_buffer = make([dynamic]string)
 	logger_options := log.Options{.Level}
@@ -58,8 +59,10 @@ main :: proc() {
 	move_res_log_buffer: swd.Move_Resolution_Log_Buffer
 	game := swd.create_new_game(&ui_state.valid_moves, &move_res_log_buffer, 1778252334733313400)
 	ui_state.game = &game
-	// ui_state.ai_data = {.P1 = {}, .P2 = load_ai_thread_data(&game, .Randy_Savage)},
-
+	ui_state.ai_data = {
+		.P1 = {},
+		.P2 = load_ai_thread_data(&game, .Claire_Voyant),
+	}
 	init_ui()
 
 	ai_thread: ^thread.Thread
@@ -195,7 +198,7 @@ handle_input :: proc(ui_state: ^UIState) {
 		ui_state.show_discard_pile = !ui_state.show_discard_pile
 	}
 	if rl.IsKeyReleased(.R) {
-		ui_state.selected_move = swd.select_random_move(ui_state.game)
+		ui_state.selected_move = swd.get_move_random(ui_state.game)
 	}
 	if rl.IsKeyReleased(.T) {
 		restart_game(ui_state, same_seed = true)
