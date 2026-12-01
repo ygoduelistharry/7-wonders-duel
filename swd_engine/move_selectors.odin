@@ -1,9 +1,24 @@
 package swd_engine
 
-import "core:fmt"
 import "core:math"
 import "core:math/rand"
 import "core:time"
+
+Agent :: struct {
+	name:          string,
+	move_selector: proc(_: ^Game, _: int) -> Move,
+	think_time_ms: int,
+}
+
+get_agent_move :: proc(game: ^Game, agent: Agent) -> Move {
+	return agent.move_selector(game, agent.think_time_ms)
+}
+
+// agents
+clair_voyant_3s: Agent = {"Clair Voyant (3s)", get_move_cheating_mcts_uct, 3000}
+clair_voyant_1s: Agent = {"Clair Voyant (3s)", get_move_cheating_mcts_uct, 1000}
+clair_voyant_3ms: Agent = {"Clair Voyant (3ms)", get_move_cheating_mcts_uct, 3}
+clair_voyant_2ms: Agent = {"Clair Voyant (2ms)", get_move_cheating_mcts_uct, 2}
 
 get_move_random :: proc(game: ^Game, think_time_ms: int = 0) -> (selected_move: Move) {
 	if think_time_ms > 0 {
@@ -163,7 +178,6 @@ get_move_cheating_mcts_uct :: proc(
 		}
 	}
 
-	fmt.printfln("%v roll-outs performed", roll_out_count)
 	return
 }
 

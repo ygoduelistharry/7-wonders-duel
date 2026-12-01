@@ -61,7 +61,7 @@ main :: proc() {
 	ui_state.game = &game
 	ui_state.ai_data = {
 		.P1 = {},
-		.P2 = load_ai_thread_data(&game, .Claire_Voyant),
+		.P2 = AI_Thread_Data{&game, swd.clair_voyant_1s, {}},
 	}
 	init_ui()
 
@@ -119,13 +119,12 @@ main :: proc() {
 
 ai_thread_proc :: proc(t: ^thread.Thread) {
 	data := (^AI_Thread_Data)(t.data)
-	data.selected_move = data.move_selector(data.game, data.think_time_ms)
+	data.selected_move = data.agent.move_selector(data.game, data.agent.think_time_ms)
 }
 
 AI_Thread_Data :: struct {
 	game:          ^swd.Game,
-	think_time_ms: int,
-	move_selector: proc(_: ^swd.Game, think_time_ms: int) -> swd.Move,
+	agent:         swd.Agent,
 	selected_move: swd.Move,
 }
 

@@ -33,7 +33,7 @@ when ENABLE_SPALL {
 
 main :: proc() {
 	fmt.printfln("Running random simulations!")
-	run_count := 1_000
+	run_count := 10
 	game: swd.Game
 	selected_move: swd.Move
 	start_tick := time.tick_now()
@@ -51,13 +51,30 @@ main :: proc() {
 
 	valid_move_buffer: swd.Valid_Moves_Buffer
 
-	for _ in 0 ..< run_count {
-		game = swd.create_new_game(&valid_move_buffer, nil, 123)
+	wins: [3]int
+	agents: #sparse[swd.Player_ID]swd.Agent = {
+		.P1 = swd.clair_voyant_3s,
+		.P2 = swd.clair_voyant_3ms,
+	}
+
+	for run in 0 ..< run_count {
+		game = swd.create_new_game(&valid_move_buffer, nil)
 		for game.completed == false {
-			selected_move = swd.get_move_random(&game)
+			agent := agents[game.turn_player]
+			selected_move = agent.move_selector(&game, agent.think_time_ms)
 			swd.execute_move_unsafe(selected_move, &game)
 		}
+		winner_name: string
+		wins[game.winner + 1] += 1
+		if game.winner == 0 {
+			winner_name = "Draw"
+		} else {
+			winner_name = agents[swd.Player_ID(game.winner)].name
+		}
+		fmt.printfln("Game %v winner: %v!", run + 1, winner_name)
 	}
-	fmt.printfln("%v runs completed in %v.", run_count, time.tick_since(start_tick))
+	fmt.printfln("Score: %v", wins)
+	fmt.printfln("%v wins: %v", agents[.P1].name, wins[0])
+	fmt.printfln("%v wins: %v", agents[.P2].name, wins[2])
 }
 

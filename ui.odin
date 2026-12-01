@@ -408,7 +408,7 @@ append_player_wonder_elements :: proc(ui_state: ^UIState) {
 
 			switch {
 			case (seven_wonders_built && !wonder_built),
-			     (card_selected && (!turn_player_owns_wonder || !can_afford)):
+			     (card_selected && (!turn_player_owns_wonder || !can_afford || wonder_built)):
 				{
 					tint = rl.GRAY
 				}

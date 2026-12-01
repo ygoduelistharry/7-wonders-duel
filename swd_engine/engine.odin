@@ -597,8 +597,8 @@ execute_move_unsafe :: proc(move: Move, game: ^Game) -> Move_Resolution_Log {
 			// we have a set first player in act 1,
 			// and it should be correct already
 			if game.age != .Age1 {
-				if game.military_track > 0 {game.turn_player = .P1}
-				if game.military_track < 0 {game.turn_player = .P2}
+				if game.military_track > 0 {game.turn_player = .P2}
+				if game.military_track < 0 {game.turn_player = .P1}
 				// if military is a tie, the last action taker choses first
 				// so we dont need to change the turn player
 				game.choice_state = .Choose_First_Player
