@@ -136,8 +136,11 @@ get_move_cheating_mcts_uct :: proc(
 
 		// backpropagate
 		for {
-			if int(mcts_game.winner) ==
-			   tree[curr_node_idx].decision_maker {tree[curr_node_idx].win_count += 1}
+			if mcts_game.winner == tree[curr_node_idx].decision_maker {
+				tree[curr_node_idx].win_count += 1
+			} else {
+				tree[curr_node_idx].win_count += 0.5
+			}
 			tree[curr_node_idx].visits += 1
 			curr_node_idx = tree[curr_node_idx].parent
 			if curr_node_idx == -1 {break}

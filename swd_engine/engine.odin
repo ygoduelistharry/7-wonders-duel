@@ -86,7 +86,7 @@ Game :: struct {
 	progress_tokens_available:   [dynamic; 5]Maybe(Progress_Token),
 	progress_tokens_unavailable: [dynamic; 10]Progress_Token,
 	completed:                   bool,
-	winner:                      Player_ID,
+	winner:                      int,
 	victory_type:                Victory_Type,
 }
 
@@ -615,9 +615,19 @@ execute_move_unsafe :: proc(move: Move, game: ^Game) -> Move_Resolution_Log {
 			net_vp, net_blue_vp := vp_p2 - vp_p1, blue_vp_p2 - blue_vp_p1
 
 			if net_vp != 0 {
-				if net_vp < 0 {game.winner = .P1} else {game.winner = .P2}
+				if net_vp < 0 {
+					game.winner = int(Player_ID.P1)
+				} else {
+					game.winner = int(Player_ID.P2)
+				}
+			} else if net_blue_vp != 0 {
+				if net_blue_vp < 0 {
+					game.winner = int(Player_ID.P1)
+				} else {
+					game.winner = int(Player_ID.P2)
+				}
 			} else {
-				if net_blue_vp < 0 {game.winner = .P1} else {game.winner = .P2}
+				game.winner = 0
 			}
 		}
 	}

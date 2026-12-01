@@ -91,7 +91,7 @@ construct_object :: proc(
 		if game.military_track <= -9 {
 			game.choice_state = .Game_Over
 			game.completed = true
-			game.winner = .P1
+			game.winner = int(Player_ID.P1)
 			game.victory_type = .Military
 			log.victory_triggered = .Military
 			return
@@ -99,7 +99,7 @@ construct_object :: proc(
 		if game.military_track >= 9 {
 			game.choice_state = .Game_Over
 			game.completed = true
-			game.winner = .P2
+			game.winner = int(Player_ID.P2)
 			game.victory_type = .Military
 			log.victory_triggered = .Military
 			return
@@ -139,7 +139,7 @@ construct_object :: proc(
 			if player.unique_science_symbols >= 6 {
 				game.choice_state = .Game_Over
 				game.completed = true
-				game.winner = player_id
+				game.winner = int(player_id)
 				game.victory_type = .Science
 				log.victory_triggered = .Science
 				return
@@ -235,7 +235,7 @@ gain_progress_token :: proc(
 			player.unique_science_symbols += 1
 			if player.unique_science_symbols >= 6 {
 				game.completed = true
-				game.winner = player_id
+				game.winner = int(player_id)
 				game.victory_type = .Science
 				if log != nil {log.victory_triggered = .Science}
 			}
